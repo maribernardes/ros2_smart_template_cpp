@@ -29,13 +29,14 @@
 # '/position_controller/commands' (std_msgs::msg::Float64MultiArray) - [m] 
 #
 # Subscribes:
-# '/joint_states'               (sensor_msgs.msg.JointState)  - [m] 
-# '/desired_position'           (geometry_msgs.msg.PointStamped)     - [mm] robot frame
-# '/desired_command'            (std_msgs.msg.String)         - HOME, RETRACT, ABORT, RESUME
+# '/joint_states'               (sensor_msgs.msg.JointState)    - [m]     
+# '/desired_position'           (geometry_msgs.msg.PointStamped)- [m] robot frame (base_link)
+# '/desired_command'            (std_msgs.msg.String)           - HOME, RETRACT, ABORT, RESUME
 #
-# Action/Service clients:
+# Action server (DEPRECATED):
 # '/stage/move_and_observe'     (smart_template_interfaces.action.MoveAndObserve) - [mm] robot frame
-# '/stage/move'                 (smart_template_interfaces.srv.Move) - [mm] robot frame
+#
+# Service server:
 # '/stage/command'              (smart_template_interfaces.srv.Command) - HOME, RETRACT, ABORT, RESUME
 # 
 #########################################################################*/
@@ -84,13 +85,6 @@ SmartTemplateNode::SmartTemplateNode()
       this->command_callback(request, response);
     });
     
-  move_server_ = this->create_service<smart_template_interfaces::srv::Move>(
-    "/stage/move",
-    [this](const std::shared_ptr<smart_template_interfaces::srv::Move::Request> request,
-            std::shared_ptr<smart_template_interfaces::srv::Move::Response> response) {
-      this->move_callback(request, response);
-    });
-
   // Initialize action server
   action_callback_group_ = this->create_callback_group(
     rclcpp::CallbackGroupType::MutuallyExclusive);  
@@ -319,7 +313,7 @@ void SmartTemplateNode::desired_position_callback(const geometry_msgs::msg::Poin
     RCLCPP_WARN(this->get_logger(), "Ignoring position request: ABORT active.");
     return;
   }
-  // The ROS message is in meters. The robot driver expects millimeters
+  // The ROS message is in meters. The robot IK expects millimeters
   Eigen::Vector3d goal_position;
   goal_position << 1000.0 * msg->point.x,
                    1000.0 * msg->point.y,
@@ -385,26 +379,6 @@ void SmartTemplateNode::command_callback(
   }
 }
 
-// Move robot service request
-void SmartTemplateNode::move_callback(
-  const std::shared_ptr<smart_template_interfaces::srv::Move::Request> request,
-  std::shared_ptr<smart_template_interfaces::srv::Move::Response> response)
-{
-  RCLCPP_INFO(this->get_logger(), "Received move request: x=%f, y=%f, z=%f, eps=%f",
-    request->x, request->y, request->z, request->eps);
-  try {
-    if (request->eps < 0.0) {
-      throw std::invalid_argument("Epsilon cannot be negative");
-    }
-    Eigen::Vector3d goal_position(request->x, request->y, request->z);
-    Eigen::VectorXd q_cmd = compute_ik(goal_position);
-    send_joint_command(q_cmd);
-    response->response = "Success: Robot moved to the specified position.";
-  } catch (const std::exception & e) {
-    response->response = "Error: " + std::string(e.what());
-  }
-}
-
 //#### Action functions ###################################################
 
 rclcpp_action::GoalResponse SmartTemplateNode::handle_goal(
@@ -421,6 +395,10 @@ rclcpp_action::GoalResponse SmartTemplateNode::handle_goal(
     RCLCPP_WARN(this->get_logger(), "Preempting current goal");
     current_goal_handle_->abort(std::make_shared<MoveAndObserve::Result>());
   }
+  RCLCPP_WARN_ONCE(
+    this->get_logger(),
+    "/stage/move_and_observe is deprecated and remains available for legacy clients. "
+    "Use /desired_position for Cartesian position commands in base_link, in meters.");
   RCLCPP_INFO(this->get_logger(), "Goal accepted and will be executed");
   return rclcpp_action::GoalResponse::ACCEPT_AND_EXECUTE;
 }

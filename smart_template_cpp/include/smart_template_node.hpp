@@ -16,10 +16,8 @@
 #include "std_msgs/msg/float64.hpp"
 #include "std_msgs/msg/float64_multi_array.hpp"
 #include "geometry_msgs/msg/point_stamped.hpp"
-#include "geometry_msgs/msg/point.hpp"
 #include "sensor_msgs/msg/joint_state.hpp"
 #include "smart_template_interfaces/srv/command.hpp"
-#include "smart_template_interfaces/srv/move.hpp"
 #include "smart_template_interfaces/action/move_and_observe.hpp"
 
 
@@ -33,7 +31,6 @@ public:
   using MoveAndObserve = smart_template_interfaces::action::MoveAndObserve;
   using GoalHandleMoveAndObserve = rclcpp_action::ServerGoalHandle<MoveAndObserve>;
   using Command = smart_template_interfaces::srv::Command;
-  using Move = smart_template_interfaces::srv::Move;
 
   SmartTemplateNode();
   virtual ~SmartTemplateNode();
@@ -100,7 +97,6 @@ private:
 
   // Service servers
   rclcpp::Service<smart_template_interfaces::srv::Command>::SharedPtr command_server_;
-  rclcpp::Service<smart_template_interfaces::srv::Move>::SharedPtr move_server_;
   
   // Action server
   rclcpp_action::Server<MoveAndObserve>::SharedPtr action_server_;
@@ -125,11 +121,6 @@ private:
   void command_callback(
     const std::shared_ptr<smart_template_interfaces::srv::Command::Request> request,
     std::shared_ptr<smart_template_interfaces::srv::Command::Response> response);
-
-  void move_callback(
-    const std::shared_ptr<smart_template_interfaces::srv::Move::Request> request,
-    std::shared_ptr<smart_template_interfaces::srv::Move::Response> response);
-
 
   // Action callbacks
   rclcpp_action::GoalResponse handle_goal(

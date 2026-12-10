@@ -10,7 +10,7 @@ The current `main` branch is intended for ROS 2 Jazzy.
 | --- | --- |
 | `smart_template_cpp` | C++ control node, RQt GUI, launch file, controller configuration, and utility nodes |
 | `smart_template_description` | Xacro/URDF model, meshes, Z-frame configurations, and RViz configuration |
-| `smart_template_interfaces` | `Command` and `Move` services and the `MoveAndObserve` action |
+| `smart_template_interfaces` | `Command` service and `MoveAndObserve` action |
 | `smart_template_moveit_config` | MoveIt 2 planning, kinematics, controller, and RViz configuration |
 
 ## Requirements
@@ -34,7 +34,7 @@ sudo apt install \
   ros-jazzy-rqt-gui-py
 ```
 
-Mock hardware requires neither `gclib` nor `galil_driver`. For real-hardware operation, install `gclib` and build a `galil_driver` installation that exports `galil_driver/GalilSystemHardwareInterface`; the driver owns the Galil connection.
+Mock hardware requires neither `gclib` nor `galil_driver`. For real-hardware operation, install `gclib` and build a `galil_driver` installation that exports `galil_driver/GalilSystemHardwareInterface`. The driver owns the Galil connection.
 
 ## Build
 
@@ -97,7 +97,7 @@ ros2 launch smart_template_cpp robot.launch.py robot_mode:=calibration
 | `robot_mode` | `default` | `default`, `calibration` |
 | `needle_type` | `default` | `default`, `stylet`, `smartneedle`, `biopsygun` |
 | `zframe_config` | `default` | `default`, `test`, `new`, `old` |
-| `use_mock_hardware` | `true` | `true` for `mock_components/GenericSystem`; `false` for the Galil interface |
+| `use_mock_hardware` | `true` | `true` for `mock_components/GenericSystem` or `false` for the Galil interface |
 | `launch_rviz` | `false` | Start the standard robot-description RViz configuration |
 | `gui` | `true` | Start the SmartTemplate RQt plugin |
 | `motion_controller` | `position_controller` | Use `position_controller` for GUI/node commands or `joint_trajectory_controller` for MoveIt |
@@ -131,24 +131,24 @@ ros2 launch smart_template_moveit_config moveit.launch.py
 
 `moveit.launch.py` starts `move_group` and, by default, the MoveIt RViz configuration. Set `launch_rviz:=false` to run without MoveIt RViz.
 
-The SmartTemplate GUI and node send direct position commands and require `motion_controller:=position_controller`. The GUI sliders are read-only position indicators; use the Desired fields and Send button, or the step buttons, to move.
+The SmartTemplate GUI and node send direct position commands and require `motion_controller:=position_controller`. The GUI sliders are read-only position indicators. Use the Desired fields and Send button, or the step buttons, to move.
 
 ## ROS interfaces
 
-Positions supplied through the SmartTemplate-specific command interfaces are expressed in millimetres. Standard ROS joint-state and controller command values are expressed in metres.
+Cartesian positions on `/desired_position` and joint positions on ROS topics are expressed in metres. The legacy action uses millimetres.
 
 ### Subscribed topics
 
-| Topic | Type | Units/purpose |
+| Topic | Type | Units and purpose |
 | --- | --- | --- |
 | `/joint_states` | `sensor_msgs/msg/JointState` | Joint positions in metres |
-| `/desired_position` | `geometry_msgs/msg/Point` | Desired Cartesian position in millimetres |
+| `/desired_position` | `geometry_msgs/msg/PointStamped` | Desired Cartesian position in metres. `header.frame_id` must be `base_link`. |
 | `/desired_command` | `std_msgs/msg/String` | `HOME`, `RETRACT`, `ABORT`, or `RESUME` |
-| `/world_pose` | `geometry_msgs/msg/TransformStamped` | Updated `world` to `base_link` transform |
+| `/world_pose` | `geometry_msgs/msg/TransformStamped` | Updated `world` to `base_link` transform with translation in metres |
 
 ### Published topics
 
-| Topic | Type | Units/purpose |
+| Topic | Type | Units and purpose |
 | --- | --- | --- |
 | `/position_controller/commands` | `std_msgs/msg/Float64MultiArray` | Joint position commands in metres |
 
@@ -157,25 +157,21 @@ Positions supplied through the SmartTemplate-specific command interfaces are exp
 | Service | Type | Purpose |
 | --- | --- | --- |
 | `/stage/command` | `smart_template_interfaces/srv/Command` | Send `HOME`, `RETRACT`, `ABORT`, or `RESUME` |
-| `/stage/move` | `smart_template_interfaces/srv/Move` | Send an `(x, y, z)` target and tolerance `eps`, in millimetres |
 
-Example service calls:
+Example service call:
 
 ```bash
 ros2 service call /stage/command \
   smart_template_interfaces/srv/Command "{command: HOME}"
-
-ros2 service call /stage/move \
-  smart_template_interfaces/srv/Move "{x: 0.0, y: 20.0, z: 0.0, eps: 0.3}"
 ```
 
 ### Action
 
 | Action | Type | Purpose |
 | --- | --- | --- |
-| `/stage/move_and_observe` | `smart_template_interfaces/action/MoveAndObserve` | Move to an `(x, y, z)` target while reporting position, error, and elapsed time |
+| `/stage/move_and_observe` | `smart_template_interfaces/action/MoveAndObserve` | Deprecated. Retained for existing clients. Moves to a Cartesian target in `base_link` and reports position and error in millimetres. The result includes elapsed time in seconds. |
 
-Example action goal:
+Example legacy action goal (`x`, `y`, `z`, and per-joint tolerance `eps` are in millimetres):
 
 ```bash
 ros2 action send_goal --feedback \
@@ -188,10 +184,10 @@ ros2 action send_goal --feedback \
 
 The RQt plugin displays current and desired joint positions in millimetres and provides:
 
-- direct joint-position entry;
-- incremental horizontal, vertical, and insertion motion;
-- `HOME` and `RETRACT` commands; and
-- `ABORT` and `RESUME` controls.
+- direct joint-position entry
+- incremental horizontal, vertical, and insertion motion
+- `HOME` and `RETRACT` commands
+- `ABORT` and `RESUME` controls
 
 If the GUI was disabled at launch, start it after the robot nodes are available:
 
@@ -202,7 +198,7 @@ rqt --standalone smart_template_gui --force-discover
 ## Current limitations
 
 - `ABORT` sets the node's internal abort state, but the hardware-level Galil stop command is currently a placeholder in `smart_template_node.cpp`.
-- The MoveIt launch file starts the planning components only; it does not start the ROS 2 Control stack.
+- The MoveIt launch file starts the planning components only. Start the ROS 2 Control stack separately.
 
 ## Safety
 

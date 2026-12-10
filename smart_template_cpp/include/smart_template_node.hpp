@@ -92,7 +92,7 @@ private:
 
   // Subscribers
   rclcpp::Subscription<sensor_msgs::msg::JointState>::SharedPtr joint_state_sub_;
-  rclcpp::Subscription<geometry_msgs::msg::Point>::SharedPtr desired_position_sub_;
+  rclcpp::Subscription<geometry_msgs::msg::PointStamped>::SharedPtr desired_position_sub_;
   rclcpp::Subscription<std_msgs::msg::String>::SharedPtr desired_command_sub_;
 
   // Publishers
@@ -115,7 +115,7 @@ private:
   
   // Subscriber callbacks
   void joint_state_callback(const sensor_msgs::msg::JointState::SharedPtr msg);
-  void desired_position_callback(const geometry_msgs::msg::Point::SharedPtr msg);
+  void desired_position_callback(const geometry_msgs::msg::PointStamped::SharedPtr msg);
   void desired_command_callback(const std_msgs::msg::String::SharedPtr msg);
 
   // Publisher functions/callbacks

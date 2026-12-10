@@ -13,7 +13,7 @@
 #include <Eigen/Core>
 #include <Eigen/Dense>
 
-#include "geometry_msgs/msg/point.hpp"
+#include "geometry_msgs/msg/point_stamped.hpp"
 #include "std_msgs/msg/string.hpp"
 #include "std_msgs/msg/float64_multi_array.hpp"
 
@@ -30,7 +30,7 @@
 #
 # Subscribes:
 # '/joint_states'               (sensor_msgs.msg.JointState)  - [m] 
-# '/desired_position'           (geometry_msgs.msg.Point)     - [mm] robot frame
+# '/desired_position'           (geometry_msgs.msg.PointStamped)     - [mm] robot frame
 # '/desired_command'            (std_msgs.msg.String)         - HOME, RETRACT, ABORT, RESUME
 #
 # Action/Service clients:
@@ -65,7 +65,7 @@ SmartTemplateNode::SmartTemplateNode()
     "/joint_states", 10,
     std::bind(&SmartTemplateNode::joint_state_callback, this, std::placeholders::_1));
 
-  desired_position_sub_ = this->create_subscription<geometry_msgs::msg::Point>(
+  desired_position_sub_ = this->create_subscription<geometry_msgs::msg::PointStamped>(
     "/desired_position", 10,
     std::bind(&SmartTemplateNode::desired_position_callback, this, std::placeholders::_1));
   
@@ -308,12 +308,28 @@ void SmartTemplateNode::desired_command_callback(const std_msgs::msg::String::Sh
 
 
 // Receives a request message for desired position
-void SmartTemplateNode::desired_position_callback(const geometry_msgs::msg::Point::SharedPtr msg)
+void SmartTemplateNode::desired_position_callback(const geometry_msgs::msg::PointStamped::SharedPtr msg)
 {
-  RCLCPP_INFO(this->get_logger(), "Received position request: x=%.2f, y=%.2f, z=%.2f",
-            msg->x, msg->y, msg->z);
+  if (msg->header.frame_id != "base_link") {
+    RCLCPP_WARN(this->get_logger(), "Ignoring position request in frame '%s'; expected base_link.",
+                msg->header.frame_id.c_str());
+    return;
+  }
+  if (abort_) {
+    RCLCPP_WARN(this->get_logger(), "Ignoring position request: ABORT active.");
+    return;
+  }
+  // The ROS message is in meters. The robot driver expects millimeters
   Eigen::Vector3d goal_position;
-  goal_position << msg->x, msg->y, msg->z;
+  goal_position << 1000.0 * msg->point.x,
+                   1000.0 * msg->point.y,
+                   1000.0 * msg->point.z;
+  if (!goal_position.allFinite()) {
+    RCLCPP_WARN(this->get_logger(), "Ignoring position request with non-finite coordinates.");
+    return;
+  }
+  RCLCPP_INFO(this->get_logger(), "Received position request in base_link [mm]: x=%.2f, y=%.2f, z=%.2f",
+              goal_position.x(), goal_position.y(), goal_position.z());
   Eigen::VectorXd q_cmd = compute_ik(goal_position);
   send_joint_command(q_cmd);
 }

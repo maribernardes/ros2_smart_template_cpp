@@ -13,6 +13,10 @@
 #include <Eigen/Core>
 #include <Eigen/Dense>
 
+#include "tf2/exceptions.hpp"
+#include "tf2/time.hpp"
+#include "tf2_geometry_msgs/tf2_geometry_msgs.hpp"
+
 #include "geometry_msgs/msg/point_stamped.hpp"
 #include "std_msgs/msg/string.hpp"
 #include "std_msgs/msg/float64_multi_array.hpp"
@@ -30,7 +34,7 @@
 #
 # Subscribes:
 # '/joint_states'               (sensor_msgs.msg.JointState)    - [m]     
-# '/desired_position'           (geometry_msgs.msg.PointStamped)- [m] robot frame (base_link)
+# '/desired_position'           (geometry_msgs.msg.PointStamped)- [m], world or base_link
 # '/desired_command'            (std_msgs.msg.String)           - HOME, RETRACT, ABORT, RESUME
 #
 # Action server (DEPRECATED):
@@ -60,6 +64,9 @@ SmartTemplateNode::SmartTemplateNode()
   }
   joint_positions_ = Eigen::VectorXd::Zero(joint_info_.size());
   last_joint_command_ = Eigen::VectorXd::Zero(joint_info_.names.size());
+
+  tf_buffer_ = std::make_unique<tf2_ros::Buffer>(this->get_clock());
+  tf_listener_ = std::make_unique<tf2_ros::TransformListener>(*tf_buffer_);
 
   // Initialize subscribers
   joint_state_sub_ = this->create_subscription<sensor_msgs::msg::JointState>(
@@ -300,29 +307,41 @@ void SmartTemplateNode::desired_command_callback(const std_msgs::msg::String::Sh
   }
 }
 
-
 // Receives a request message for desired position
 void SmartTemplateNode::desired_position_callback(const geometry_msgs::msg::PointStamped::SharedPtr msg)
 {
-  if (msg->header.frame_id != "base_link") {
-    RCLCPP_WARN(this->get_logger(), "Ignoring position request in frame '%s'; expected base_link.",
-                msg->header.frame_id.c_str());
-    return;
-  }
   if (abort_) {
     RCLCPP_WARN(this->get_logger(), "Ignoring position request: ABORT active.");
     return;
   }
-  // The ROS message is in meters. The robot IK expects millimeters
+  geometry_msgs::msg::PointStamped goal_in_base = *msg;
+  if (msg->header.frame_id == "world") {
+    try {
+      const auto transform =
+        tf_buffer_->lookupTransform("base_link", "world", tf2::TimePointZero);
+      tf2::doTransform(*msg, goal_in_base, transform);
+    } catch (const tf2::TransformException & error) {
+      RCLCPP_WARN(this->get_logger(), "Ignoring position request: %s", error.what());
+      return;
+    }
+  } else if (msg->header.frame_id != "base_link") {
+    RCLCPP_WARN(this->get_logger(),
+                "Ignoring position request in frame '%s'; expected world or base_link.",
+                msg->header.frame_id.c_str());
+    return;
+  }
+  // Apply TF in meters, then convert the goal to millimeters.
   Eigen::Vector3d goal_position;
-  goal_position << 1000.0 * msg->point.x,
-                   1000.0 * msg->point.y,
-                   1000.0 * msg->point.z;
+  goal_position << 1000.0 * goal_in_base.point.x,
+                   1000.0 * goal_in_base.point.y,
+                   1000.0 * goal_in_base.point.z;
   if (!goal_position.allFinite()) {
     RCLCPP_WARN(this->get_logger(), "Ignoring position request with non-finite coordinates.");
     return;
   }
-  RCLCPP_INFO(this->get_logger(), "Received position request in base_link [mm]: x=%.2f, y=%.2f, z=%.2f",
+  RCLCPP_INFO(this->get_logger(),
+              "Received position request in %s. Goal in base_link [mm]: x=%.2f, y=%.2f, z=%.2f",
+              msg->header.frame_id.c_str(),
               goal_position.x(), goal_position.y(), goal_position.z());
   Eigen::VectorXd q_cmd = compute_ik(goal_position);
   send_joint_command(q_cmd);

@@ -14,8 +14,11 @@ find_package(rclcpp_components REQUIRED)
 find_package(geometry_msgs REQUIRED)
 find_package(sensor_msgs REQUIRED)
 find_package(std_msgs REQUIRED)
-find_package(Eigen3 REQUIRED)
+find_package(tf2 REQUIRED)
+find_package(tf2_ros REQUIRED)
+find_package(tf2_geometry_msgs REQUIRED)
 
+find_package(Eigen3 REQUIRED)
 
 # Find smart_template packages
 find_package(smart_template_description REQUIRED) # URDF
@@ -45,6 +48,9 @@ ament_target_dependencies(smart_template_node
   geometry_msgs
   sensor_msgs
   std_msgs
+  tf2
+  tf2_ros
+  tf2_geometry_msgs
   smart_template_interfaces
   smart_template_description
   smart_template_moveit_config

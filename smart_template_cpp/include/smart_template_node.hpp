@@ -1,7 +1,9 @@
 #ifndef SMART_TEMPLATE_CPP__SMART_TEMPLATE_NODE_HPP_
 #define SMART_TEMPLATE_CPP__SMART_TEMPLATE_NODE_HPP_
 
+#include <atomic>
 #include <memory>
+#include <mutex>
 #include <string>
 #include <vector>
 #include <array>
@@ -12,6 +14,8 @@
 
 #include "rclcpp/rclcpp.hpp"
 #include "rclcpp_action/rclcpp_action.hpp"
+#include "tf2_ros/buffer.hpp"
+#include "tf2_ros/transform_listener.hpp"
 #include "std_msgs/msg/string.hpp"
 #include "std_msgs/msg/float64.hpp"
 #include "std_msgs/msg/float64_multi_array.hpp"
@@ -86,6 +90,10 @@ private:
   double error_3d(const Eigen::Vector3d& a, const Eigen::Vector3d& b) const;  // Euclidean distance between two 3D points
   Eigen::VectorXd check_limits(const Eigen::VectorXd& joint_values) const;    // Check each joint limit
   void abort_motion();
+
+  // TF lookup
+  std::unique_ptr<tf2_ros::Buffer> tf_buffer_;
+  std::unique_ptr<tf2_ros::TransformListener> tf_listener_;
 
   // Subscribers
   rclcpp::Subscription<sensor_msgs::msg::JointState>::SharedPtr joint_state_sub_;

@@ -1,22 +1,28 @@
 <?xml version="1.0"?>
 <robot xmlns:xacro="http://wiki.ros.org/xacro">
 
-  <xacro:macro name="smart_template" params="robot_mode needle_type">
+  <xacro:macro name="smart_template" params="robot_mode needle_type show_needle_shaft">
 
-    <!-- Define limit values for each needle type -->
-    <xacro:property name="insertion_upper_limit" value="0.115"/>
-    <xacro:if value="${needle_type == 'default'}">
-      <xacro:property name="insertion_upper_limit" value="0.115"/>
-    </xacro:if>
+    <!-- Define values for each needle type -->
+    <!-- Lengths and insertion limits are in meters. -->
     <xacro:if value="${needle_type == 'stylet'}">
       <xacro:property name="insertion_upper_limit" value="0.115"/>
+      <xacro:property name="needle_length" value="0.120"/>
+      <xacro:property name="shaft_mesh" value="needle_120mm.stl"/>
     </xacro:if>
+
     <xacro:if value="${needle_type == 'smartneedle'}">
       <xacro:property name="insertion_upper_limit" value="0.165"/>
+      <xacro:property name="needle_length" value="0.200"/>
+      <xacro:property name="shaft_mesh" value="needle_200mm.stl"/>
     </xacro:if>
+
+    <!-- Enable biopsygun once its mount and shaft geometry are ready.
     <xacro:if value="${needle_type == 'biopsygun'}">
       <xacro:property name="insertion_upper_limit" value="0.175"/>
     </xacro:if>
+    -->
+    
     <!-- Include materials -->
     <xacro:include filename="$(find smart_template_description)/urdf/materials.xacro" />
 
@@ -69,18 +75,22 @@
       </collision>      
     </link>
 
+    <!-- This is the robot insertion_link, we are using needle_link for legacy reasons -->
     <link name="needle_link">
       <visual>
-        <origin xyz="0 0 0" rpy="0 0 ${-pi/2}"/>
+        <origin xyz="0 ${-needle_length} 0" rpy="0 0 ${-pi/2}"/>
         <geometry>
-          <mesh filename="package://smart_template_description/meshes/needle_link_${needle_type}.stl"/>
+          <mesh filename="package://smart_template_description/meshes/needle_link.stl"
+                scale="0.001 0.001 0.001"/>
         </geometry>
         <material name="silver"/>
       </visual>
+
       <collision>
-        <origin xyz="0 0 0" rpy="0 0 ${-pi/2}"/>
+        <origin xyz="0 ${-needle_length} 0" rpy="0 0 ${-pi/2}"/>
         <geometry>
-          <mesh filename="package://smart_template_description/meshes/needle_link_${needle_type}.stl"/>
+          <mesh filename="package://smart_template_description/meshes/needle_link.stl"
+                scale="0.001 0.001 0.001"/>
         </geometry>
       </collision>
     </link>
@@ -137,21 +147,25 @@
       <mm_to_count>-1574.8031</mm_to_count>
     </joint>
 
-    <!-- Shape-sensing needle: the frame of the needle shape (/needle/state/current_shape, frame_id "needle",
-         from FBGS-ROS2-pipeline). Its origin is the needle hub (arc length s = 0), one needle length behind
-         the tip of the straight needle, which is at the origin of needle_link. Its z axis points along the
-         needle toward the tip (+y of needle_link), x along -x and y along +z of needle_link, as in
-         trajcontrol's smart_needle_interface. The length is "Needle length (mm)" in FBGS-ROS2-pipeline's
-         fbg_shape_pipeline_cpp/config/needle_config.txt: keep the two the same. -->
-    <xacro:if value="${needle_type == 'smartneedle'}">
-      <xacro:property name="smartneedle_length" value="0.196391633064447"/>
-      <link name="needle"/>
-      <joint name="needle_joint" type="fixed">
-        <origin xyz="0 ${-smartneedle_length} 0" rpy="${pi/2} 0 ${pi}"/>
-        <parent link="needle_link"/>
-        <child link="needle"/>
-      </joint>
-    </xacro:if>
+    <!-- Needle frame and optional shaft visual -->
+    <link name="needle">
+      <xacro:if value="${show_needle_shaft}">
+        <visual>
+          <origin xyz="0 0 ${needle_length}" rpy="${-pi/2} ${pi/2} 0"/>
+          <geometry>
+            <mesh filename="package://smart_template_description/meshes/${shaft_mesh}"
+                  scale="0.001 0.001 0.001"/>
+          </geometry>
+          <material name="silver"/>
+        </visual>
+      </xacro:if>
+    </link>
+
+    <joint name="needle_joint" type="fixed">
+      <origin xyz="0 ${-needle_length} 0" rpy="${pi/2} 0 ${pi}"/>
+      <parent link="needle_link"/>
+      <child link="needle"/>
+    </joint>
 
   </xacro:macro>
 

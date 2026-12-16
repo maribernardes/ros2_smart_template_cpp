@@ -24,18 +24,27 @@ def generate_launch_description():
     # Launch arguments
     arg_robot_mode = DeclareLaunchArgument(
         'robot_mode',
+        choices = ['default',  'calibration'],
         default_value = 'default',
-        description = 'default / calibration' 
+        description = 'Select robot operation mode. Calibration has no joint limits' 
     )
     arg_needle_type = DeclareLaunchArgument(
         'needle_type',
-        default_value = 'default',
-        description = 'default / stylet / smartneedle'
+        choices=['stylet', 'smartneedle'],
+        default_value = 'stylet',
+        description = 'Select needle model'
     )  
+    arg_show_needle_shaft = DeclareLaunchArgument(
+        'show_needle_shaft',
+        default_value='false',
+        choices=['true', 'false'],
+        description='Show the nominal straight needle shaft',
+    )
     arg_zframe_config = DeclareLaunchArgument(
         'zframe_config',
+        choices=['default', 'test', 'old', 'new'],
         default_value = 'default',
-        description = 'default / test / new / old'
+        description = 'Select which zframe position to use'
     )  
     arg_use_mock_hardware = DeclareLaunchArgument(
         "use_mock_hardware",
@@ -98,6 +107,8 @@ def generate_launch_description():
         " ",
         "needle_type:=", LaunchConfiguration('needle_type'),
         " ",
+        "show_needle_shaft:=", LaunchConfiguration('show_needle_shaft'),
+        " ",
         "zframe_config:=", LaunchConfiguration('zframe_config')
     ])
     robot_description = {
@@ -152,6 +163,7 @@ def generate_launch_description():
     ld.add_action(arg_use_mock_hardware)
     ld.add_action(arg_robot_mode)
     ld.add_action(arg_needle_type)
+    ld.add_action(arg_show_needle_shaft)
     ld.add_action(arg_zframe_config)
     ld.add_action(arg_launch_rviz)
     ld.add_action(arg_gui)

@@ -4,12 +4,13 @@
   <!-- Arguments -->
   <xacro:arg name="use_mock_hardware" default="true"/>
   <xacro:arg name="robot_mode" default="default"/>
-  <xacro:arg name="needle_type" default="default"/>
+  <xacro:arg name="needle_type" default="stylet"/>
+  <xacro:arg name="show_needle_shaft" default="false"/>
   <xacro:arg name="zframe_config" default="default"/>
 
   <!-- smart_template URDF -->
   <xacro:include filename="$(find smart_template_description)/urdf/smart_template.xacro"/>
-  <xacro:smart_template needle_type="$(arg needle_type)" robot_mode="$(arg robot_mode)">
+  <xacro:smart_template robot_mode="$(arg robot_mode)" needle_type="$(arg needle_type)" show_needle_shaft="$(arg show_needle_shaft)">
   </xacro:smart_template>
 
   <!-- zFrame URDF -->

@@ -15,8 +15,8 @@ def generate_launch_description():
     )
     arg_needle_type = DeclareLaunchArgument(
         "needle_type",
-        default_value="default",
-        description="default / stylet / smartneedle",
+        default_value="stylet",
+        description="stylet / smartneedle",
     )
     arg_zframe_config = DeclareLaunchArgument(
         "zframe_config",

@@ -2,7 +2,7 @@ moveit_setup_assistant_config:
   urdf:
     package: smart_template_description
     relative_path: urdf/smart_template.urdf.xacro
-    xacro_args: name:=smart_template robot_mode:=default needle_type:=default
+    xacro_args: name:=smart_template robot_mode:=default needle_type:=stylet
   srdf:
     relative_path: config/smart_template.srdf
   package_settings:

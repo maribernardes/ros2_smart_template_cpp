@@ -140,7 +140,7 @@ def generate_launch_description():
         output='screen'
     )
 
-    # world -> base_link: identity until a registration arrives on /world_pose (see world_pose_listener.py)
+    # world -> base_link: identity until a registration arrives on /world_pose
     world_pose_node = Node(
         package='smart_template_cpp',
         executable='world_pose_listener',

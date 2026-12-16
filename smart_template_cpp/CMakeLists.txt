@@ -17,17 +17,15 @@ find_package(std_msgs REQUIRED)
 find_package(tf2 REQUIRED)
 find_package(tf2_ros REQUIRED)
 find_package(tf2_geometry_msgs REQUIRED)
-
 find_package(Eigen3 REQUIRED)
 
-# Find smart_template packages
-find_package(smart_template_description REQUIRED) # URDF
-find_package(smart_template_interfaces REQUIRED)  # Messages
-find_package(smart_template_moveit_config REQUIRED)  # Messages
+# Find SmartTemplate packages
+find_package(smart_template_description REQUIRED)
+find_package(smart_template_interfaces REQUIRED)
+find_package(smart_template_moveit_config REQUIRED)
 
-
-# Create Smart Template node
-add_executable(smart_template_node 
+# Create SmartTemplate node
+add_executable(smart_template_node
   src/smart_template_node.cpp
 )
 
@@ -57,6 +55,17 @@ ament_target_dependencies(smart_template_node
   Eigen3
 )
 
+# Create C++ registration broadcaster
+add_executable(world_pose_listener
+  src/world_pose_listener.cpp
+)
+
+ament_target_dependencies(world_pose_listener
+  rclcpp
+  geometry_msgs
+  tf2_ros
+)
+
 # Install Python GUI module
 ament_python_install_package(src)
 
@@ -67,19 +76,13 @@ else()
   set(PYTHON_INSTALL_DIR lib/python3/dist-packages)
 endif()
 
-# Install
+# Install C++ executables
 install(TARGETS
   smart_template_node
+  world_pose_listener
   ARCHIVE DESTINATION lib
   LIBRARY DESTINATION lib
   RUNTIME DESTINATION lib/${PROJECT_NAME}
-)
-
-# Install Python executables with clean names
-install(PROGRAMS
-  src/world_pose_listener.py
-  DESTINATION lib/${PROJECT_NAME}
-  RENAME world_pose_listener
 )
 
 install(PROGRAMS
@@ -87,7 +90,6 @@ install(PROGRAMS
   DESTINATION lib/${PROJECT_NAME}
   RENAME smart_template_gui
 )
-
 
 install(DIRECTORY include/
   DESTINATION include
@@ -99,7 +101,6 @@ install(DIRECTORY
   DESTINATION share/${PROJECT_NAME}
 )
 
-# Install plugin.xml
 install(FILES
   plugin.xml
   DESTINATION share/${PROJECT_NAME}

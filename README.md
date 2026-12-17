@@ -67,7 +67,7 @@ This uses the normal C++ node with `mock_components/GenericSystem`, without buil
 
 ## Launch the robot
 
-The default launch uses mock hardware, starts the RQt GUI, and does not start RViz:
+The default launch uses mock hardware, starts the RQt GUI, and loads the stylet model with the nominal shaft hidden. RViz is disabled by default.
 
 ```bash
 ros2 launch smart_template_cpp robot.launch.py
@@ -80,7 +80,7 @@ Common examples:
 ros2 launch smart_template_cpp robot.launch.py \
   use_mock_hardware:=true gui:=false launch_rviz:=true
 
-# SmartNeedle model
+# SmartNeedle model with the nominal shaft hidden
 ros2 launch smart_template_cpp robot.launch.py needle_type:=smartneedle
 
 # Real Galil hardware
@@ -94,8 +94,9 @@ ros2 launch smart_template_cpp robot.launch.py robot_mode:=calibration
 
 | Argument | Default | Accepted values or purpose |
 | --- | --- | --- |
-| `robot_mode` | `default` | `default`, `calibration` |
-| `needle_type` | `default` | `default`, `stylet`, `smartneedle`, `biopsygun` |
+| `robot_mode` | `default` | `default` or `calibration`. Calibration expands joint limits. |
+| `needle_type` | `stylet` | `stylet` (120 mm) or `smartneedle` (200 mm) |
+| `show_needle_shaft` | `false` | `true` shows the nominal straight shaft mesh |
 | `zframe_config` | `default` | `default`, `test`, `new`, `old` |
 | `use_mock_hardware` | `true` | `true` for `mock_components/GenericSystem` or `false` for the Galil interface |
 | `launch_rviz` | `false` | Start the standard robot-description RViz configuration |
@@ -104,29 +105,47 @@ ros2 launch smart_template_cpp robot.launch.py robot_mode:=calibration
 | `description_package` | `smart_template_description` | Package containing the robot description |
 | `description_file` | `smart_template.urdf.xacro` | Xacro file in the description package |
 | `name` | `smart_template` | ROS 2 Control system name passed to Xacro |
-| `controller_spawner_timeout` | `10` | Controller-manager timeout in seconds |
+| `controller_spawner_timeout` | `60` | Time in seconds each controller spawner waits for the controller manager |
 
 The launch file starts:
 
 - `robot_state_publisher`
-- a static `world` to `base_link` transform
-- `world_pose_listener`, which accepts updated transforms on `/world_pose`
+- `world_pose_listener`, which publishes an identity transform from `world` to `base_link` at startup and updates it when a registration arrives on `/world_pose`
 - `ros2_control_node`
 - `smart_template_node`
 - `joint_state_broadcaster`
 - the selected motion controller (default: `position_controller`)
 - the SmartTemplate RQt GUI and standard RViz display when enabled
 
+### Changing needles
+
+1. Stop the robot and shut down the launch before changing the physical needle.
+2. Relaunch with the matching `needle_type`. This selects the mount offset, shaft mesh, and insertion limit for that needle.
+3. Recalibrate the insertion home position after changing the physical needle. At zero insertion, `needle_link` marks the nominal tip at the front guide.
+
+For example, to inspect the SmartNeedle model with the nominal shaft visible in mock hardware:
+
+```bash
+ros2 launch smart_template_cpp robot.launch.py \
+  use_mock_hardware:=true gui:=false launch_rviz:=true \
+  needle_type:=smartneedle show_needle_shaft:=true
+```
+
+Both needle types use the same mount mesh and provide a `needle` TF frame at the mount, with its +Z axis pointing toward the tip. `show_needle_shaft` controls the shaft visual only. Leave it at `false` when displaying the sensed SmartNeedle shape on its own.
+
 ## MoveIt 2
 
-Start the robot/control stack first, then launch MoveIt in a second sourced terminal. Use matching robot, needle, Z-frame, and hardware arguments in both commands.
+Start the robot/control stack first, then launch MoveIt in a second sourced terminal. Use matching `needle_type`, `robot_mode`, `zframe_config`, and `use_mock_hardware` values in both launches. Set `show_needle_shaft` in both launches if you want the same shaft display.
 
 ```bash
 # Terminal 1
-ros2 launch smart_template_cpp robot.launch.py gui:=false motion_controller:=joint_trajectory_controller
+ros2 launch smart_template_cpp robot.launch.py \
+  gui:=false motion_controller:=joint_trajectory_controller \
+  needle_type:=smartneedle
 
 # Terminal 2
-ros2 launch smart_template_moveit_config moveit.launch.py
+ros2 launch smart_template_moveit_config moveit.launch.py \
+  needle_type:=smartneedle
 ```
 
 `moveit.launch.py` starts `move_group` and, by default, the MoveIt RViz configuration. Set `launch_rviz:=false` to run without MoveIt RViz.
@@ -142,7 +161,7 @@ Cartesian positions on `/desired_position` and joint positions on ROS topics are
 | Topic | Type | Units and purpose |
 | --- | --- | --- |
 | `/joint_states` | `sensor_msgs/msg/JointState` | Joint positions in metres |
-| `/desired_position` | `geometry_msgs/msg/PointStamped` | Desired Cartesian position in metres. `header.frame_id` must be `base_link`. |
+| `/desired_position` | `geometry_msgs/msg/PointStamped` | Desired Cartesian position in meters. Use `base_link` for robot-frame commands or `world` for scanner-frame commands. The node uses TF to transform world-frame commands into `base_link` before computing inverse kinematics. |
 | `/desired_command` | `std_msgs/msg/String` | `HOME`, `RETRACT`, `ABORT`, or `RESUME` |
 | `/world_pose` | `geometry_msgs/msg/TransformStamped` | Updated `world` to `base_link` transform with translation in metres |
 

@@ -11,23 +11,32 @@ def generate_launch_description():
     arg_robot_mode = DeclareLaunchArgument(
         "robot_mode",
         default_value="default",
-        description="default / calibration",
+        choices=["default", "calibration"],
+        description="Select robot operation mode. Calibration expands joint limits.",
     )
     arg_needle_type = DeclareLaunchArgument(
         "needle_type",
         default_value="stylet",
-        description="stylet / smartneedle",
+        choices=["stylet", "smartneedle"],
+        description="Select the needle model (120 mm stylet or 200 mm SmartNeedle).",
+    )
+    arg_show_needle_shaft = DeclareLaunchArgument(
+        "show_needle_shaft",
+        default_value="false",
+        choices=["true", "false"],
+        description="Show the nominal straight needle shaft.",
     )
     arg_zframe_config = DeclareLaunchArgument(
         "zframe_config",
         default_value="default",
-        description="default / test / new / old",
+        choices=["default", "test", "new", "old"],
+        description="Select which Z-frame configuration to use.",
     )
     arg_use_mock_hardware = DeclareLaunchArgument(
         "use_mock_hardware",
         default_value="true",
         choices=["true", "false"],
-        description="Kept consistent with robot launch; used in xacro expansion",
+        description="Match the robot launch hardware setting when expanding the URDF.",
     )
     arg_launch_rviz = DeclareLaunchArgument(
         "launch_rviz",
@@ -67,6 +76,8 @@ def generate_launch_description():
             "robot_mode:=", LaunchConfiguration("robot_mode"),
             " ",
             "needle_type:=", LaunchConfiguration("needle_type"),
+            " ",
+            "show_needle_shaft:=", LaunchConfiguration("show_needle_shaft"),
             " ",
             "zframe_config:=", LaunchConfiguration("zframe_config"),
         ]
@@ -110,6 +121,7 @@ def generate_launch_description():
     ld = LaunchDescription()
     ld.add_action(arg_robot_mode)
     ld.add_action(arg_needle_type)
+    ld.add_action(arg_show_needle_shaft)
     ld.add_action(arg_zframe_config)
     ld.add_action(arg_use_mock_hardware)
     ld.add_action(arg_launch_rviz)
